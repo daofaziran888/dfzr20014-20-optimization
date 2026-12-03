@@ -5,13 +5,15 @@
 """
 from __future__ import annotations
 
-from fastapi import FastAPI
+from fastapi import FastAPI, Request
 from fastapi.middleware.cors import CORSMiddleware
+from fastapi.responses import JSONResponse
 
 from app.dispatch_feature import router as feature_router
 from app.intake import router as intake_router
 from app.config import settings
 from app.routers import ROUTERS
+from app.services.capacity import CapacityError
 from app.store import store
 
 app = FastAPI(title="物流承运商招标调度服务", version="1.0.0")
@@ -23,6 +25,12 @@ app.add_middleware(
     allow_methods=["*"],
     allow_headers=["*"],
 )
+
+@app.exception_handler(CapacityError)
+def capacity_error_handler(_request: Request, exc: CapacityError) -> JSONResponse:
+    """班次载量的业务拒绝：超卖、跨企业借量、重复报价冲突等统一返回明确状态码。"""
+    return JSONResponse(status_code=exc.status_code, content={"detail": exc.message, **exc.extra})
+
 
 @app.get("/api/health")
 def health() -> dict[str, object]:
